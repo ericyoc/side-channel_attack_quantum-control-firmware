@@ -1,28 +1,29 @@
 # Quantum-Control Firmware Timing Side-Channel Analysis
 
-This repository contains a Google Colab notebook for reproducing a timing side-channel analysis of quantum-control firmware running on an STM32 Nucleo board. The notebook compares a **leaky firmware implementation** against a **constant-time padded implementation** using both firmware-level DWT timing traces and external logic-analyzer PA0 pulse-width measurements.
+This repository contains a Google Colab notebook for reproducing a timing side-channel analysis of quantum-control firmware running on an STM32 Nucleo board. The notebook compares a **leaky firmware implementation** against a **constant-time padded implementation** using both firmware-level DWT timing traces and external Saleae logic-analyzer PA0 pulse-width measurements.
 
-The workflow regenerates timing measurements from raw Saleae digital edge exports, validates them against precomputed pulse-width tables, computes leakage metrics, and generates publication-ready figures.
+The included notebook was executed with real capture data. It validates the input files, regenerates PA0 pulse widths from raw digital edge exports, computes leakage metrics, and exports publication-ready figures and a metrics summary CSV.
 
 ---
 
 ## Overview
 
-The notebook analyzes whether secret-dependent execution timing is observable in quantum-control firmware and whether constant-time padding removes the timing leakage.
+The analysis evaluates whether secret-dependent execution timing is observable in quantum-control firmware and whether constant-time padding removes that timing leakage.
 
-It evaluates two firmware modes:
+It compares two firmware modes:
 
-- **Leaky firmware**: secret-dependent timing behavior is intentionally present.
-- **Padded firmware**: constant-time padding is used as a mitigation.
+- **Leaky firmware**: intentionally contains secret-dependent timing behavior.
+- **Padded firmware**: uses constant-time padding as a mitigation.
 
 It analyzes two timing views:
 
-- **Firmware DWT timing** from STM32 cycle/timing measurements.
-- **External PA0 timing** from Saleae logic-analyzer captures.
+- **Firmware DWT timing** from STM32 firmware timing measurements.
+- **External PA0 timing** from Saleae logic-analyzer pulse-width captures.
 
-The analysis computes:
+The notebook computes:
 
-- Per-class timing counts, means, standard deviations, and timing deltas
+- Per-class sample counts and mean timing values
+- Timing deltas between secret classes
 - Cohen’s *d* effect size
 - Welch’s *t*-test statistic
 - TVLA / `dudect` leakage detection using the `|t| = 4.5` threshold
@@ -63,11 +64,22 @@ Place the following six CSV files in the notebook’s `DATA_DIR` folder:
 
 ```text
 quantum_timing_traces_leaky.csv
-quantum_timing_traces_padded.csv
 logic_pulse_widths_from_digital.csv
-logic_pulse_widths_from_digital_padded.csv
 digital.csv
+quantum_timing_traces_padded.csv
+logic_pulse_widths_from_digital_padded.csv
 digital-padded.csv
+```
+
+The executed notebook confirmed that all six files were present:
+
+```text
+OK   /content/drive/MyDrive/quantum_timing_sca/data/quantum_timing_traces_leaky.csv
+OK   /content/drive/MyDrive/quantum_timing_sca/data/logic_pulse_widths_from_digital.csv
+OK   /content/drive/MyDrive/quantum_timing_sca/data/digital.csv
+OK   /content/drive/MyDrive/quantum_timing_sca/data/quantum_timing_traces_padded.csv
+OK   /content/drive/MyDrive/quantum_timing_sca/data/logic_pulse_widths_from_digital_padded.csv
+OK   /content/drive/MyDrive/quantum_timing_sca/data/digital-padded.csv
 ```
 
 The notebook can regenerate PA0 pulse widths directly from the raw Saleae digital edge exports:
@@ -76,7 +88,16 @@ The notebook can regenerate PA0 pulse widths directly from the raw Saleae digita
 REGEN_FROM_RAW = True
 ```
 
-When enabled, the notebook verifies that the regenerated pulse widths match the precomputed logic pulse-width tables.
+In the executed run, the regenerated PA0 pulse widths matched the precomputed pulse-width tables:
+
+```text
+PA0 width source: RAW digital*.csv (regenerated)
+
+leaky   raw-vs-table max |diff| = 8.40e-16 s  (IDENTICAL)
+padded  raw-vs-table max |diff| = 1.75e-15 s  (IDENTICAL)
+leaky  rows=1200  secret0=600  secret1=600
+padded rows=1200  secret0=600  secret1=600
+```
 
 ---
 
@@ -84,7 +105,7 @@ When enabled, the notebook verifies that the regenerated pulse widths match the 
 
 This notebook is designed to run in **Google Colab**.
 
-### 1. Upload the Data
+### 1. Upload the data
 
 Create a Google Drive folder such as:
 
@@ -94,7 +115,7 @@ MyDrive/quantum_timing_sca/data
 
 Place all six required CSV files in that folder.
 
-### 2. Open the Notebook in Colab
+### 2. Open the notebook in Colab
 
 Upload or open the notebook:
 
@@ -102,16 +123,16 @@ Upload or open the notebook:
 Quantum_Timing_SCA_Analysis.ipynb
 ```
 
-### 3. Configure Paths
+### 3. Configure paths
 
-Edit the following variables near the top of the notebook:
+Edit the path variables near the top of the notebook:
 
 ```python
 DATA_DIR = '/content/drive/MyDrive/quantum_timing_sca/data'
 OUT_DIR  = '/content/drive/MyDrive/quantum_timing_sca/output'
 ```
 
-### 4. Run All Cells
+### 4. Run all cells
 
 In Colab:
 
@@ -119,13 +140,13 @@ In Colab:
 Runtime → Run all
 ```
 
-The notebook will mount Google Drive, install required packages, load the capture files, compute metrics, and export figures and summary tables.
+The notebook mounts Google Drive, loads the capture files, regenerates PA0 widths from raw digital captures, computes metrics, and exports figures and summary tables.
 
 ---
 
 ## Dependencies
 
-The notebook installs and uses:
+The notebook uses:
 
 ```text
 numpy
@@ -134,7 +155,7 @@ scipy
 matplotlib
 ```
 
-In Colab, these dependencies are installed automatically with:
+In Colab, these can be installed with:
 
 ```python
 !pip -q install scipy matplotlib pandas numpy
@@ -161,26 +182,30 @@ The padded firmware acts as the within-study negative control because it is capt
 
 ---
 
-## Expected Results
+## Results From the Executed Notebook
 
-A correct run should produce results close to the following:
+The notebook produced the following real metrics from the included timing captures. These are not placeholder or expected values; they are the actual output printed by the executed notebook.
 
-| Mode | View | Delta (µs) | Welch \|t\| | Held-out Accuracy | MI (bits) |
-|---|---:|---:|---:|---:|---:|
-| Leaky | DWT | +12.83 | 761.1 | 1.00 | 1.00 |
-| Leaky | PA0 | +12.74 | 740.9 | 1.00 | 1.00 |
-| Padded | DWT | -0.003 | 0.17 | 0.49 | 0.013 |
-| Padded | PA0 | -0.020 | 1.15 | 0.50 | 0.013 |
+| Mode | View | n0 | n1 | Mean0 (µs) | Mean1 (µs) | Delta (µs) | Cohen’s d | Welch t | TVLA Leakage | Held-out Accuracy | Accuracy Std. | MI (bits) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|:---:|---:|---:|---:|
+| leaky | Firmware DWT | 600 | 600 | 161.3613 | 174.1886 | 12.8273 | 43.9422 | -761.1015 | True | 0.9997 | 0.0013 | 1.0000 |
+| leaky | Logic analyzer PA0 | 600 | 600 | 160.7523 | 173.4914 | 12.7391 | 42.7764 | -740.9085 | True | 0.9985 | 0.0022 | 1.0000 |
+| padded | Firmware DWT | 600 | 600 | 174.1837 | 174.1809 | -0.0028 | -0.0097 | 0.1675 | False | 0.4923 | 0.0146 | 0.0126 |
+| padded | Logic analyzer PA0 | 600 | 600 | 173.5562 | 173.5364 | -0.0197 | -0.0664 | 1.1501 | False | 0.5023 | 0.0172 | 0.0128 |
 
-These results indicate that the leaky firmware exhibits strong timing leakage, while the padded implementation reduces the leakage below the TVLA / `dudect` detection threshold.
+The metrics summary was saved to:
+
+```text
+/content/drive/MyDrive/quantum_timing_sca/output/leakage_metrics_summary.csv
+```
 
 ---
 
 ## Generated Outputs
 
-The notebook writes all generated outputs to `OUT_DIR`.
+The executed notebook generated and saved the following outputs to `OUT_DIR`.
 
-### Metrics Summary
+### Metrics summary
 
 ```text
 leakage_metrics_summary.csv
@@ -190,37 +215,45 @@ This CSV contains the computed leakage metrics for both firmware modes and both 
 
 ### Figures
 
-The notebook generates publication-ready PNG and PDF figures:
+| Figure | Generated Files | Description |
+|---|---|---|
+| Figure 1 | `fig1_distributions.png`, `fig1_distributions.pdf` | Secret-dependent timing distributions |
+| Figure 2 | `fig2_ecdf.png`, `fig2_ecdf.pdf` | Empirical CDFs showing timing separation and collapse under padding |
+| Figure 3 | `fig3_tvla_t.png`, `fig3_tvla_t.pdf` | Welch `|t|` values compared against the TVLA / `dudect` threshold |
+| Figure 4 | `fig4_effectsize.png`, `fig4_effectsize.pdf` | Effect size, mutual information, and held-out classifier accuracy |
 
-| Figure | Description |
-|---|---|
-| `fig1_distributions` | Secret-dependent timing distributions |
-| `fig2_ecdf` | Empirical CDFs showing separation collapse under padding |
-| `fig3_tvla_t` | Welch `|t|` values compared against the TVLA / `dudect` threshold |
-| `fig4_effectsize` | Effect size, mutual information, and held-out classifier accuracy |
+The notebook printed the following save confirmations:
 
-Each figure is exported in both `.png` and `.pdf` format.
+```text
+saved fig1_distributions.png / fig1_distributions.pdf
+saved fig2_ecdf.png / fig2_ecdf.pdf
+saved fig3_tvla_t.png / fig3_tvla_t.pdf
+saved fig4_effectsize.png / fig4_effectsize.pdf
+```
 
 ---
 
 ## Key Finding
 
-The leaky implementation produces clear secret-dependent timing behavior in both the firmware DWT and external PA0 measurements. In contrast, the padded implementation reduces timing distinguishability to approximately random classification accuracy and keeps Welch’s `|t|` below the accepted TVLA / `dudect` leakage threshold.
+The leaky implementation shows strong secret-dependent timing leakage in both the firmware DWT and external PA0 measurements. The leaky runs produce timing deltas of approximately **12.8 µs**, Welch `|t|` values greater than **740**, near-perfect held-out classification accuracy, and approximately **1 bit** of mutual information.
+
+The padded implementation removes the measurable leakage under this analysis. Its timing deltas are near zero, Welch `|t|` values remain below the TVLA / `dudect` threshold of `4.5`, classifier accuracy is approximately random guessing, and mutual information is near zero.
 
 ---
 
 ## Reproducibility Notes
 
-- The notebook uses a held-out train/test threshold classifier to avoid optimistic bias.
-- PA0 pulse widths can be regenerated from raw Saleae edge exports for end-to-end reproducibility.
-- The raw regenerated pulse widths are checked against the precomputed logic pulse-width tables.
-- Figures are exported in both raster and vector-friendly formats for use in papers and presentations.
+- The notebook uses a held-out train/test threshold classifier to avoid reporting only in-sample separability.
+- PA0 pulse widths are regenerated from raw Saleae digital edge exports for end-to-end reproducibility.
+- Regenerated pulse widths are checked against the precomputed logic pulse-width tables.
+- Figures are exported in both PNG and PDF formats for use in papers, presentations, and repository documentation.
+- The leaky and padded captures each contain 1,200 rows: 600 samples for `secret=0` and 600 samples for `secret=1`.
 
 ---
 
 ## Citation / Related Methodology
 
-This work uses standard side-channel leakage evaluation methods, including:
+This analysis uses standard side-channel leakage evaluation methods, including:
 
 - TVLA fixed-vs-random Welch’s *t*-test methodology
 - `dudect`-style constant-time leakage testing
@@ -238,11 +271,3 @@ Common choices include:
 
 - `MIT License` for open-source code
 - `Apache-2.0` for permissive open-source release with explicit patent language
-- A custom research-only license if the dataset or firmware should not be freely reused
-
----
-
-## Author
-
-**Eric Yocam**
-
